@@ -110,10 +110,25 @@ Every action is `POST /dsh-session-delete/<action>` with a JSON body. Responses 
 | `delete-batch` | `{ sessionIds: [...] }` | up to 500 ids; `{ deleted, failed }` |
 | `restore` | `{ sessionId }` | |
 | `purge` | `{ sessionId }` | |
-| `empty-trash` | `{}` | `{ purged }` |
+| `empty-trash` | `{}` | `{ purged, failed }` |
 
 Requests must come from an authenticated connection; anything else is answered with `403`
-before the body is read, so the route is not reachable from another local process.
+before the body is read, so the route is not reachable from another local process. The guard
+fails **closed**: when the connection service is missing, the route answers `403` rather than
+falling through.
+
+## Durability
+
+A deletion is a two-phase move. The bin entry's `meta.json` is written first with
+`state: "pending"`, the log and cache are moved next, and the record is rewritten as
+`state: "ready"` only once both arrived. A crash in between leaves a `pending` entry that the
+listing hides and `restore` refuses (rather than a log with no record), and a previous entry for
+the same id is parked as `.previous-<id>-<time>` and put back if the new move fails.
+
+Restores recompute the destination from the recorded Sessions root and project directory instead
+of trusting the record's own path, so an edited `meta.json` cannot move a log outside the tree.
+Mutation is serialised per Session id, which keeps two concurrent deletions from destroying each
+other's move.
 
 ## Known limits
 

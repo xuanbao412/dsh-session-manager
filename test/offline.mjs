@@ -374,6 +374,134 @@ await check('the route dispatches list, then rejects unknown actions', async () 
   equal(unknown.status, 404, 'status')
 })
 
+await check('two deletions racing on one id never lose the log', async () => {
+  const local = await fixture(1)
+  process.env.DSH_HOME = local.home
+  const ctx = fakeContext({ backendRoot: local.root })
+  // The lock serialises them; the loser sees the settled state (already in the
+  // bin, or not on disk) instead of wiping the winner's move.
+  const [first, second] = await Promise.all([
+    internals.deleteSession(ctx, local.sessionId),
+    internals.deleteSession(ctx, local.sessionId),
+  ])
+  equal(first.ok, true, 'first ok')
+  equal(second.ok, true, 'second ok (already trashed)')
+  equal(second.value.alreadyTrashed, true, 'second reports no work')
+  const log = join(internals.trashEntryDir(local.sessionId), 'log', 'session.v4.jsonl.zstd')
+  equal(await readFile(log, 'utf8'), 'log-0', 'the log survived exactly once')
+  const bin = await readdir(internals.trashRoot())
+  equal(bin.filter((name) => !name.startsWith('.')).length, 1, 'one bin entry')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
+await check('a tampered bin record cannot move a log outside the sessions tree', async () => {
+  const local = await fixture(1)
+  process.env.DSH_HOME = local.home
+  const ctx = fakeContext({ backendRoot: local.root })
+  await internals.deleteSession(ctx, local.sessionId)
+  const entry = internals.trashEntryDir(local.sessionId)
+  const meta = JSON.parse(await readFile(join(entry, 'meta.json'), 'utf8'))
+  const elsewhere = join(local.home, 'outside')
+  meta.logDirectory = elsewhere
+  await writeFile(join(entry, 'meta.json'), JSON.stringify(meta), 'utf8')
+  const restored = await internals.restoreSession(ctx, local.sessionId)
+  equal(restored.ok, false, 'restore refused')
+  equal(restored.code, 'trash-record-incomplete', 'code')
+  equal(existsSync(elsewhere), false, 'nothing written outside')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
+await check('an unfinished bin record is hidden and cannot be restored', async () => {
+  const local = await fixture(1)
+  process.env.DSH_HOME = local.home
+  const entry = internals.trashEntryDir(local.sessionId)
+  await mkdir(entry, { recursive: true })
+  await writeFile(join(entry, 'meta.json'), JSON.stringify({
+    version: 2,
+    state: 'pending',
+    sessionId: local.sessionId,
+    root: local.root,
+    projectDir: '--D-mulu--',
+    logDirectory: local.dir,
+  }), 'utf8')
+  const listed = await internals.listTrash()
+  equal(listed.length, 0, 'pending entry is not listed')
+  const restored = await internals.restoreSession(fakeContext({ backendRoot: local.root }), local.sessionId)
+  equal(restored.code, 'trash-record-incomplete', 'restore refused')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
+await check('restoring an already-restored entry finishes the job instead of failing', async () => {
+  const local = await fixture(1)
+  process.env.DSH_HOME = local.home
+  const ctx = fakeContext({ backendRoot: local.root })
+  await internals.deleteSession(ctx, local.sessionId)
+  const entry = internals.trashEntryDir(local.sessionId)
+  // Simulate a crash between "log moved back" and "entry dropped".
+  await mkdir(local.dir, { recursive: true })
+  await writeFile(join(local.dir, 'session.v4.jsonl.zstd'), 'log-0')
+  await rm(join(entry, 'log'), { recursive: true, force: true })
+  const restored = await internals.restoreSession(ctx, local.sessionId)
+  equal(restored.ok, true, 'restore reports success')
+  equal(restored.value.alreadyRestored, true, 'flagged')
+  equal(existsSync(entry), false, 'stale entry dropped')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
+await check('the route fails closed when the connection guard is missing', async () => {
+  const local = await fixture(1)
+  process.env.DSH_HOME = local.home
+  const registered = []
+  const ctx = {
+    ...fakeContext({ backendRoot: local.root }),
+    webServer: { register: (route) => { registered.push(route); return () => {} } },
+    effect: (body) => { body(); return () => {} },
+  }
+  apply(ctx)
+  const respond = async (request) => {
+    let status
+    let body = ''
+    const res = {
+      headersSent: false,
+      writableEnded: false,
+      writeHead: (code) => { status = code },
+      end: (chunk) => { body = chunk ?? ''; res.writableEnded = true },
+    }
+    await registered[0].handler(request, res)
+    return { status, body: body === '' ? undefined : JSON.parse(body) }
+  }
+  const request = (overrides = {}) => ({
+    method: 'POST',
+    url: '/dsh-session-delete/list',
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{}') },
+    ...overrides,
+  })
+  const unguarded = await respond(request())
+  equal(unguarded.status, 403, 'no connection service means no access')
+  equal(unguarded.body.error.code, 'forbidden', 'code')
+
+  ctx.get = ((original) => (name) => (name === 'connection'
+    ? { requestRejection: () => ({ code: 'unauthorized' }) }
+    : original(name)))(ctx.get)
+  const rejected = await respond(request())
+  equal(rejected.status, 403, 'guard rejection')
+
+  ctx.get = ((original) => (name) => (name === 'connection' ? { requestRejection: () => undefined } : original(name)))(ctx.get)
+  const allowed = await respond(request())
+  equal(allowed.status, 200, 'accepted request')
+  equal(allowed.body.value.sessions.length, 1, 'list answered')
+
+  const malformed = await respond(request({ async *[Symbol.asyncIterator]() { yield Buffer.from('{') } }))
+  equal(malformed.status, 400, 'malformed JSON is a client error, not a 500')
+  equal(malformed.body.error.code, 'bad-request', 'code')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
 await check('the manifest declares the client half and the host entry', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   equal(manifest.name, 'dsh-session-manager', 'name')

@@ -332,6 +332,8 @@ await check('choosing 回收站 asks once more and POSTs the trash mode', async 
   const body7 = JSON.parse(requests.at(-1).init.body)
   equal(body7.sessionId, 'session-7', 'body session')
   equal(body7.mode, 'trash', 'body mode')
+  equal(requests.at(-1).init.signal !== undefined, true, 'the request carries an abort signal')
+  equal(requests.at(-1).init.headers['content-type'], 'application/json', 'json content type')
   equal(mounted.refreshed(), 1, 'list refreshed')
   equal(find(body, (node) => node.attributes?.['data-dsm-overlay'] === '1'), undefined, 'dialogs closed')
 })

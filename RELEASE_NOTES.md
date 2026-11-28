@@ -1,3 +1,37 @@
+# v0.2.2
+
+Hardening pass: the panel no longer loses what it was showing, and a deletion can no longer be
+left half-done.
+
+## Fixed
+
+- **Batch failures are visible.** A partial `delete-batch` result used to be written into a tab
+  that the refresh immediately unmounted, so the message never appeared.
+- **Refreshing keeps the panel state.** Selection, scroll context and error text survive a
+  refresh; previously every reload remounted both tabs and reset them.
+- **A restored session reappears.** Restoring emitted `api-session/removed`, which kept the row
+  hidden in the sidebar until a page reload; the panel now refreshes the session list itself.
+- **Requests time out.** A host that stops answering leaves the action buttons disabled after
+  15 seconds instead of forever.
+- **A blocked click says why.** Clicking the row action while a dialog is open focuses that
+  dialog rather than doing nothing.
+- **Deletion is two-phase.** `meta.json` is written before the move with `state: "pending"` and
+  rewritten as `"ready"` afterwards, and an older bin entry is parked aside and put back on
+  failure — a crash used to leave a log with no record, which emptying the bin then destroyed.
+- **Concurrent deletes serialise.** Two deletions of the same id could wipe each other's move and
+  lose the log while both reported success.
+- **Restores verify their destination.** The target is recomputed from the recorded root and
+  project directory, so a hand-edited record cannot write outside the Sessions tree; a
+  half-finished restore now completes instead of reporting a permanent conflict.
+- **The route fails closed.** A missing connection guard used to mean "allowed" for a route that
+  can delete files permanently. Malformed bodies are `400`, oversized ones `413`.
+- **Large selections work.** The panel chunks batches at the host's 500-id ceiling; select-all on a
+  bigger library used to fail with a 400.
+
+# v0.2.1
+
+- Declares `dsh.bundle`, so the plugin installs as a bundle (`dsh plugin add <repo-url>`).
+
 # v0.2.0
 
 Session manager for DeepSeek Harness: delete a GUI session with a confirmation flow, park it in a recycle bin, and clean up in bulk.
