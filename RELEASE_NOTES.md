@@ -1,3 +1,22 @@
+# v0.2.4
+
+Selection housekeeping, plus a smaller host surface.
+
+## Fixed
+
+- **A refresh cannot queue a stale id.** Both tabs derive the selection from the current
+  snapshot, so an entry removed elsewhere is dropped instead of being sent to a batch that would
+  report it as a failure.
+- **Select-all compares by membership.** It used to compare lengths, which could report "all
+  selected" for a different set of rows.
+- **A batch clears its count before sending.** The ticked rows no longer stay counted while the
+  request is in flight, so a second click cannot act on the same ids.
+
+## Changed
+
+- The two tabs share one selection helper, one chunked-batch sender and one toolbar, and the host
+  builds its `ok` / `error` responses through three helpers instead of repeating the shape.
+
 # v0.2.3
 
 The recycle bin gained the same batch handling the Sessions tab already had.
