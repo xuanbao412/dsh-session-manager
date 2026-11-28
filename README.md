@@ -137,8 +137,8 @@ other's move.
 
 - The stop wait is five seconds. A Session wedged in a tool call is reported as busy
   (`session-busy`) and left untouched; retry once it settles.
-- Deleting the Session you are looking at in the main panel is allowed only when it is idle; the
-  panel then shows nothing until you open another Session.
+- Deleting the Session you are looking at stops its turn first (the same stop path the archive
+  button uses); the panel then shows nothing until you open another Session.
 - Third-party caches keyed by Session id (cost meters, context stores) are not touched; they keep
   their records for deleted Sessions.
 - The recycle bin is per profile, not per Workspace, and it is never emptied automatically.
