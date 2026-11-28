@@ -20,14 +20,15 @@ purges the bin when you are sure.
   `<DSH_HOME>/storages/session_trash/<sessionId>/` instead of destroying them. Restore puts
   both back where they came from and re-attaches the Session to its Workspace.
 - **Batch cleanup** — check any number of Sessions in the management page and move them all to
-  the bin at once; each id reports its own result, so one failure never aborts the rest.
+  the bin at once; each id reports its own result, so one failure never aborts the rest. The same
+  works inside the bin: select entries and restore or delete them in one go.
 - **Safe on running Sessions** — the plugin asks the Workspace registry to stop the Session's
   activity (the same path the archive button uses), waits up to five seconds, then releases its
   in-memory entry so the log is not rewritten after deletion. If it will not stop, the delete is
   refused and nothing on disk changes.
 - **Management page** — a `会话管理` row in the sidebar's panel list opens a two-tab page:
   Sessions (titles, workspace, last-used time, running marker, batch actions) and Recycle bin
-  (restore, delete forever, empty).
+  (select, restore, delete forever, empty).
 
 ## Install
 
@@ -109,7 +110,9 @@ Every action is `POST /dsh-session-delete/<action>` with a JSON body. Responses 
 | `delete` | `{ sessionId, mode? }` | `mode: "trash"` (default) moves to the bin; `"purge"` deletes the log, its cache record and any older bin entry for that id, permanently |
 | `delete-batch` | `{ sessionIds: [...] }` | up to 500 ids; `{ deleted, failed }` |
 | `restore` | `{ sessionId }` | |
+| `restore-batch` | `{ sessionIds: [...] }` | up to 500 ids; `{ restored, failed }` |
 | `purge` | `{ sessionId }` | |
+| `purge-batch` | `{ sessionIds: [...] }` | up to 500 ids; `{ purged, failed }` |
 | `empty-trash` | `{}` | `{ purged, failed }` |
 
 Requests must come from an authenticated connection; anything else is answered with `403`

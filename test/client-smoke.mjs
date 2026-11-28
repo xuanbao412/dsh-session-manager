@@ -399,7 +399,7 @@ await check('the Sessions tab renders rows and the batch bar', () => {
   includes(rowText, '运行中', 'running tag')
 })
 
-await check('the Recycle-bin tab renders entries and its actions', () => {
+await check('the Recycle-bin tab renders entries and its batch actions', () => {
   const TrashTab = registration.exports.internals.TrashTab
   equal(typeof TrashTab, 'function', 'trash tab component')
   const tree = TrashTab({
@@ -414,6 +414,23 @@ await check('the Recycle-bin tab renders entries and its actions', () => {
   includes(text, '彻底删除', 'purge')
   includes(text, '清空回收站', 'empty bin')
   includes(text, 'Old', 'entry title')
+  includes(text, '全选', 'select all')
+  includes(text, '恢复所选', 'batch restore')
+  includes(text, '彻底删除所选', 'batch purge')
+  const boxes = []
+  const walk = (node) => {
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item)
+      return
+    }
+    if (node === null || typeof node !== 'object') return
+    if (node.props?.type === 'checkbox') boxes.push(node)
+    walk(node.children)
+  }
+  walk(tree)
+  equal(boxes.length, 2, 'a select-all box and one row box')
+  truthy(boxes.every((box) => box.props.checked === false), 'both boxes start unchecked')
+  truthy(boxes[1].props['aria-label'].includes('Old'), 'the row box names its entry')
 })
 
 await check('the panel shell exposes both tabs and a refresh button', () => {

@@ -1,3 +1,15 @@
+# v0.2.3
+
+The recycle bin gained the same batch handling the Sessions tab already had.
+
+## Added
+
+- **Batch actions in the bin.** Every entry has a checkbox, the toolbar has select-all, and
+  `恢复所选 (n)` / `彻底删除所选 (n)` act on the selection after one confirmation.
+- **Two batch routes.** `restore-batch` and `purge-batch` take up to 500 ids and report
+  `{ restored, failed }` / `{ purged, failed }`, so one bad entry never stops the rest. The panel
+  splits larger selections into chunks on its own.
+
 # v0.2.2
 
 Hardening pass: the panel no longer loses what it was showing, and a deletion can no longer be

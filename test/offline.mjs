@@ -299,6 +299,55 @@ await check('batch delete reports per-id failures without stopping the rest', as
   process.env.DSH_HOME = fx.home
 })
 
+await check('batch restore brings every id back and reports the ones it cannot', async () => {
+  const local = await fixture(3)
+  process.env.DSH_HOME = local.home
+  const { registry, attached } = registryWithEntity({ path: local.projectPath })
+  const ctx = fakeContext({ backendRoot: local.root, registry })
+  for (const session of local.sessions) await internals.deleteSession(ctx, session.sessionId)
+  const ids = [local.sessions[0].sessionId, 'session-never-there', local.sessions[2].sessionId]
+  const result = await internals.restoreBatch(ctx, ids)
+  equal(result.restored.length, 2, 'restored count')
+  equal(result.failed.length, 1, 'failed count')
+  equal(result.failed[0].code, 'trash-not-found', 'failed code')
+  equal((await internals.listTrash()).length, 1, 'the middle entry stays in the bin')
+  equal(attached.length, 2, 'both restored ids re-attached')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
+await check('batch purge destroys every named entry and keeps the rest', async () => {
+  const local = await fixture(3)
+  process.env.DSH_HOME = local.home
+  const ctx = fakeContext({ backendRoot: local.root })
+  for (const session of local.sessions) await internals.deleteSession(ctx, session.sessionId)
+  const ids = [local.sessions[0].sessionId, 'session-never-there']
+  const result = await internals.purgeBatch(ids)
+  equal(result.purged, 1, 'purged count')
+  equal(result.failed.length, 1, 'failed count')
+  equal(result.failed[0].sessionId, 'session-never-there', 'failed id')
+  equal((await internals.listTrash()).length, 2, 'untouched entries stay')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
+await check('the batch routes accept restore and purge actions', async () => {
+  const local = await fixture(2)
+  process.env.DSH_HOME = local.home
+  const ctx = fakeContext({ backendRoot: local.root, registry: registryWithEntity(local) })
+  for (const session of local.sessions) await internals.deleteSession(ctx, session.sessionId)
+  const purge = await internals.dispatch(ctx, 'purge-batch', { sessionIds: [local.sessions[0].sessionId] })
+  equal(purge.status, 200, 'purge-batch status')
+  equal(purge.payload.value.purged, 1, 'purge-batch purged')
+  const restore = await internals.dispatch(ctx, 'restore-batch', { sessionIds: [local.sessions[1].sessionId] })
+  equal(restore.status, 200, 'restore-batch status')
+  equal(restore.payload.value.restored.length, 1, 'restore-batch restored')
+  const bad = await internals.dispatch(ctx, 'purge-batch', { sessionIds: [] })
+  equal(bad.status, 400, 'an empty batch is rejected')
+  await rm(local.home, { recursive: true, force: true })
+  process.env.DSH_HOME = fx.home
+})
+
 await check('stops a running Session, releases it, then moves it to the bin', async () => {
   const local = await fixture(1)
   process.env.DSH_HOME = local.home
