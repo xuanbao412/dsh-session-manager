@@ -32,7 +32,19 @@ purges the bin when you are sure.
 ## Install
 
 The plugin has two halves: a host half that registers an HTTP route, and a browser half that
-registers the slots. Both live in this one package.
+registers the slots. Both live in this one package, and `package.json` declares a `dsh.bundle`
+manifest (`cordis.patch.yml`), so the package is installable as a bundle.
+
+### From GitHub
+
+```
+dsh plugin add https://github.com/xuanbao412/dsh-session-manager
+```
+
+Then restart the app. The bundle patch registers the host half; the browser half loads from the
+same package.
+
+### By hand
 
 1. Copy the package into the profile's plugins directory:
 

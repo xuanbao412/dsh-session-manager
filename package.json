@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-manager",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Session manager for DeepSeek Harness: recycle bin, batch cleanup, and permanent deletion for GUI sessions.",
   "type": "module",
   "main": "lib/index.js",
@@ -11,6 +11,7 @@
   "files": [
     "lib/index.js",
     "lib/client.js",
+    "cordis.patch.yml",
     "README.md",
     "LICENSE"
   ],
@@ -34,6 +35,9 @@
     "node": ">=20"
   },
   "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web"
     },

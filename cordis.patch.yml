@@ -1,0 +1,4 @@
+# 会话管理器：宿主半注册管理路由（列表/删除/回收站/批量），浏览器半在会话行与侧栏面板加界面。
+- insert:
+    - id: session-manager
+      name: dsh-session-manager
