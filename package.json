@@ -1,0 +1,34 @@
+{
+  "name": "dsh-session-manager",
+  "version": "0.2.0",
+  "description": "Session manager for DeepSeek Harness: recycle bin, batch cleanup, and permanent deletion for GUI sessions.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "sessions",
+    "recycle-bin"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web"
+    },
+    "manifestVersion": 1
+  }
+}
