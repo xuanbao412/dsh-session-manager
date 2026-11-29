@@ -1,3 +1,16 @@
+# v0.2.7
+
+The menu entry now shows what it does.
+
+## Changed
+
+- **The Session menu's 删除会话 row leads with the trash glyph.** It used to be a bare line of
+  text between 归档会话 and 复制 Session ID, which made the destructive item hard to tell apart
+  from its neighbours. It now carries the same glyph as the hover button, drawn in the danger
+  colour.
+- The danger colour is one constant shared by the menu glyph, the hover button states and the
+  panel styles, instead of five separate literals.
+
 # v0.2.6
 
 Faster listings, one shorter code path per job, and one more dead-pane case closed.

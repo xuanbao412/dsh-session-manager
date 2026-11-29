@@ -299,6 +299,22 @@ await check('the menu row says 删除会话 and closes the menu when clicked', a
   await tick()
 })
 
+await check('the menu row leads with the red trash glyph', async () => {
+  const mounted = mount()
+  const MenuItem = mounted.components['sidebar.workspaces.session.menu.item:session-manager.menu']
+  const element = MenuItem({
+    sessionId: 'session-1',
+    displayTitle: 'Greeting',
+    useMenuOpenState: () => [true, () => {}],
+  })
+  equal(element.children.length, 2, 'glyph and label')
+  const [glyph, label] = element.children
+  equal(glyph.type, 'span', 'glyph wrapper')
+  equal(glyph.props.style.color, '#e5484d', 'glyph colour')
+  equal(glyph.children[0].type?.name, 'TrashGlyph', 'glyph shape')
+  equal(textOf(label).trim(), '删除会话…', 'label text')
+})
+
 await check('the hover button carries the trash action label and opens the dialog', async () => {
   resetDocument()
   const mounted = mount()
