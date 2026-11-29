@@ -1,3 +1,63 @@
+# v0.2.6
+
+Faster listings, one shorter code path per job, and one more dead-pane case closed.
+
+## Performance
+
+- **The panel no longer walks Sessions one at a time.** Listing the Sessions tab stats every
+  project directory and every Session inside it; listing the recycle bin reads one `meta.json` per
+  entry; the directory sizes and the id lookup did the same. All of them now run through a bounded
+  pool (`LIST_CONCURRENCY = 8`), so a profile with hundreds of Sessions costs one round of stat
+  calls instead of one per file. The pool keeps the result order, and the bound stops a large
+  profile from opening every handle at once.
+- Emptying the recycle bin follows the same pool, so a bin with many entries empties in one pass.
+
+## Fixed
+
+- **A batch that fails part-way no longer leaves a dead pane.** The chunked sender used to throw
+  on the first failed chunk, so the ids already deleted in earlier chunks never reached the
+  "close the pane" step and the composer stayed on 「会话不可用」. It now reports which chunks
+  landed, and only the ids that both succeeded and are on screen clear the pane.
+- The doc comment above `refreshSessions` no longer shares its line with the function.
+
+## Changed
+
+- **One dialog builder.** `askConfirm` and `askChoice` are now thin wrappers over one `modal`
+  (same overlay, heading, footer, Escape and backdrop handling); the two used to carry two
+  copies of that markup and keyboard logic.
+- **One registry walk.** `registryEntities` / `entityId` / `entityPath` replaced four hand-written
+  `list()` loops and four copies of `entity?.record?.id ?? entity?.id`; `trashedOwner` became a
+  synchronous lookup instead of an `async` function that was awaited to pick one field.
+- **One batch loop.** `runBatch` backs `deleteBatch`, `restoreBatch` and `purgeBatch`; the three
+  used to repeat the same per-id loop, and the failure shape is built in one place.
+- **One error factory.** `fail()` and `errorMessage()` replaced seven repeated error literals;
+  `isPlainFileName` covers the "does this record point at one file name" check.
+- **One escape table.** `isPlainCode` / `escapeCode` are shared by `encodeSegment` and
+  `projectDirectoryName` instead of two hand-rolled scanners.
+- **One removal event.** `emitRemoved()` holds the advisory emit that the purge and trash paths
+  both duplicated.
+- **One selection pass.** `useSelection` compares with a `Set` (it was a filter with `includes`,
+  i.e. quadratic in the number of rows) and the rows read that set instead of re-scanning the
+  array.
+- **One action hook, one slot helper.** `useAction()` replaced the duplicated busy/error/try
+  blocks in both tabs; `contribute()` replaced three copies of the inject-or-register fallback.
+- `dispatch` is a flat list of guards instead of a `switch`, sharing one delete/restore/purge
+  branch and one batch branch.
+
+# v0.2.5
+
+The pane of a deleted Session no longer stays dead.
+
+## Fixed
+
+- **Deleting the Session on screen closed its pane.** The host keeps a deleted Session resident
+  and only marks it `removed`, which locks the composer to 「会话不可用」 while the transcript
+  stays put — and the shell clears the pane for *archived* Sessions only. The client now compares
+  the deleted ids with the Session the main view is showing and clears that view (the same
+  clearMain the archive button uses), so the panel falls back to the new-Session page. The batch
+  action uses the ids that actually succeeded, so a failed delete never closes a pane.
+- **An unreadable shell is left alone.** When neither the navigation selection nor the main view
+  reference can be read, nothing is cleared and the previous behaviour stands.
 # v0.2.4
 
 Selection housekeeping, plus a smaller host surface.

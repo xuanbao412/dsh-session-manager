@@ -216,7 +216,7 @@ function slotKey(options) {
 }
 
 /** Mount the plugin and hand back its registrations plus a fake context. */
-function mount() {
+function mount(uiWorkspace) {
   const calls = []
   let refreshed = 0
   const ctx = {
@@ -224,7 +224,11 @@ function mount() {
       inject: (slot, factory) => { calls.push({ slot, factory }) },
       register: (options, component) => { calls.push({ register: options, component }) },
     },
-    get: (name) => (name === 'sessions' ? { refresh: () => { refreshed += 1 } } : undefined),
+    get: (name) => {
+      if (name === 'sessions') return { refresh: () => { refreshed += 1 } }
+      if (name === 'uiWorkspace') return uiWorkspace
+      return undefined
+    },
   }
   registration.exports.apply(ctx)
   // The shipped slots are declared asynchronously, so the plugin registers from
@@ -234,12 +238,21 @@ function mount() {
   }
   const registered = calls.filter((call) => call.register !== undefined)
   const registrations = registered.map((call) => call.register)
-  return {
+  lastMounted = {
     calls,
     registrations,
     refreshed: () => refreshed,
     components: Object.fromEntries(registered.map((call) => [slotKey(call.register), call.component])),
   }
+  return lastMounted
+}
+
+/** The registrations of the most recent {@link mount}. */
+let lastMounted = undefined
+
+/** The sidebar's hover delete button of the most recent {@link mount}. */
+function rowAction() {
+  return lastMounted.components['sidebar.workspaces.session.row.action:session-manager.row']
 }
 
 /** Clear nodes the dialogs append to `document`. */
@@ -368,6 +381,51 @@ await check('the second layer can be declined', async () => {
   equal(find(body, (node) => node.attributes?.role === 'alertdialog'), undefined, 'second layer closed')
   // Declining closes the flow: the first layer handed over to the second one.
   equal(find(body, (node) => node.attributes?.['data-dsm-overlay'] === '1'), undefined, 'no dialog left open')
+})
+
+await check('deleting the Session on screen clears the main view', async () => {
+  resetDocument()
+  let cleared = 0
+  mount({
+    selection: { getSnapshot: () => ({ sessionId: 'session-11' }) },
+    clearMain: () => { cleared += 1 },
+  })
+  const RowAction = rowAction()
+  RowAction({ sessionId: 'session-11', displayTitle: 'Open' }).props.onClick({ preventDefault() {}, stopPropagation() {} })
+  buttonByLabel(find(body, (node) => node.attributes?.role === 'dialog'), '删除').dispatch('click')
+  await tick()
+  buttonByLabel(find(body, (node) => node.attributes?.role === 'alertdialog'), '是，永久删除').dispatch('click')
+  await tick()
+  equal(cleared, 1, 'main view cleared')
+})
+
+await check('deleting another Session leaves the main view untouched', async () => {
+  resetDocument()
+  let cleared = 0
+  mount({
+    selection: { getSnapshot: () => ({ sessionId: 'session-11' }) },
+    clearMain: () => { cleared += 1 },
+  })
+  const RowAction = rowAction()
+  RowAction({ sessionId: 'session-12', displayTitle: 'Other' }).props.onClick({ preventDefault() {}, stopPropagation() {} })
+  buttonByLabel(find(body, (node) => node.attributes?.role === 'dialog'), '回收站').dispatch('click')
+  await tick()
+  buttonByLabel(find(body, (node) => node.attributes?.role === 'alertdialog'), '是，移入回收站').dispatch('click')
+  await tick()
+  equal(cleared, 0, 'main view untouched')
+})
+
+await check('an unreadable main view is left alone, and the view reference still answers', () => {
+  const { openSessionId, leaveDeletedSession } = registration.exports.internals
+  mount(undefined)
+  equal(openSessionId(), undefined, 'no uiWorkspace means no id')
+  leaveDeletedSession(['session-1'])
+  mount({ mainReference: { sessionId: 'session-13' } })
+  equal(openSessionId(), 'session-13', 'the view reference answers')
+  let cleared = 0
+  mount({ mainReference: { sessionId: 'session-13' }, clearMain: () => { cleared += 1 } })
+  leaveDeletedSession(['session-13'])
+  equal(cleared, 1, 'cleared through the view reference')
 })
 
 await check('the Sessions tab renders rows and the batch bar', () => {
